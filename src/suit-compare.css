@@ -1,0 +1,27 @@
+#compareSuits{
+ pointer-events:auto;order:2;
+ padding:9px 14px;border:1px solid #b9daef70;border-radius:4px;
+ background:#101c2bef;color:#eaf7ff;letter-spacing:.07em
+}
+body:not([data-mode=home]) #compareSuits,body.overview #compareSuits{display:none}
+#suitCompare{
+ width:min(520px,94vw);max-height:90vh;overflow:auto;
+ color:#f0f7ff;background:#101b2a;border:1px solid #7893ac;border-radius:10px;
+ padding:clamp(16px,3vw,30px);box-shadow:0 15px 70px #0009
+}
+#suitCompare::backdrop{background:#030916b8;backdrop-filter:blur(5px)}
+#suitCompare header{position:static;display:flex;justify-content:space-between;align-items:center}
+#suitCompare h2{font-size:clamp(24px,5vw,38px);margin:0}
+#suitCompare p{color:#b8c9da;line-height:1.4}
+#closeCompare,#swapCompare{padding:8px 12px;border:1px solid #7893ac;border-radius:4px}
+.compare-selects{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:18px 0}
+.compare-selects label{display:grid;gap:6px;color:#b8c9da;font-size:14px}
+.compare-selects select{
+ min-width:0;width:100%;padding:9px;color:#fff;background:#1b2b3e;
+ border:1px solid #7893ac;border-radius:4px;font:inherit
+}
+.compare-row{display:grid;grid-template-columns:1fr auto;gap:4px 10px;border-top:1px solid #52677d;padding:10px 0}
+.compare-row strong{font-variant-numeric:tabular-nums;text-align:right;color:#ffbd52}
+.compare-row small{grid-column:1/-1;color:#b8c9da}
+#swapCompare{margin-top:12px}
+@media(max-width:700px){#compareSuits{bottom:1%;padding:7px;font-size:12px}}

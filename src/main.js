@@ -37,6 +37,7 @@ const damp=(a,b,k,dt)=>a+(b-a)*(1-Math.exp(-dt*k))
 const up=new V(0,1,0),down=new V(0,-1,0)
 const canvas=by('game')
 import {suits} from './suits.js'
+import {mountSuitCompare} from './suit-compare.js'
 import {pilotActions} from './pilot-actions.js'
 async function launch(){
  const model=readOptions()
@@ -423,6 +424,7 @@ async function launch(){
    sound.update(false,0,0,false)
  }
  const manual=makeManual({mode:()=>mode,pause,play,click:()=>sound.click(),alive:()=>!actions.dead})
+ const compare=mountSuitCompare(suits,()=>suit,()=>sound.click())
  const gallery=mountView(by('gallery').parentNode,{onChange:({view})=>{overview(view==='list');sound.click()}})
  const fullscreen=mountExpand(by('full').parentNode,{onChange:async({expanded})=>{
    try{
@@ -544,6 +546,7 @@ async function launch(){
  addEventListener('contextmenu',e=>e.preventDefault())
  addEventListener('keydown',e=>{
    let k=e.code
+   if(compare.open)return
    if(options.visible){if(k==='Escape'){e.preventDefault();options.close()}return}
    if(k==='Comma'&&!stats.open&&!by('guide').open&&!e.repeat&&!e.ctrlKey&&!e.metaKey){
      e.preventDefault();options.open();return

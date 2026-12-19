@@ -85,6 +85,7 @@
   <button id="next" title="Next armor" aria-label="Next armor"><svg aria-hidden="true"><use href="#i-chev"/></svg></button>
  </section>
  <div class="foot">
+  <button id="compareSuits" type="button" aria-haspopup="dialog">Compare suits</button>
   <button id="help" aria-haspopup="dialog" aria-controls="guide" title="Open flight manual [H]"><kbd>H</kbd> Controls &amp; tricks <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 19h7c6 0 9-10 4-10s-4 10 5 10h2M3 6h11l-2.8-3M14 6l-3 3"/></svg></button>
   <div class="inspectTools"><button id="assemble" title="Replay suit assembly [Y]" aria-label="Suit up"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5 12 2l7 3v9l-3 6-4 2-4-2-3-6zM5 10l5 2m4 0 5-2M9 20l1-4h4l1 4"/></svg><span>Suit up</span></button>
   <button id="zoom" aria-label="Inspect suit"><svg aria-hidden="true"><use href="#i-zoom"/></svg><span>Inspect suit</span></button></div>
@@ -206,6 +207,18 @@
  </div>
  <div id="milestones"></div>
  <div class="logNote"><span>Area includes damaged bridge decks and estimated floor space lost.</span><span id="statsStorage"></span></div>
+</dialog>
+<dialog id="suitCompare" aria-labelledby="compareTitle">
+ <div class="compare-shell">
+  <header><h2 id="compareTitle">Compare suits</h2><button id="closeCompare" type="button" aria-label="Close suit comparison">✕</button></header>
+  <p>Compare flight performance before choosing your suit.</p>
+  <div class="compare-selects">
+   <label>First suit<select id="compareFirst"></select></label>
+   <label>Second suit<select id="compareSecond"></select></label>
+  </div>
+  <div id="compareResults" aria-live="polite"></div>
+  <button id="swapCompare" type="button">Swap suits</button>
+ </div>
 </dialog>
 <div id="error" hidden></div>
 <script id="sky" type="text/plain">SKY_TEXTURE</script>
