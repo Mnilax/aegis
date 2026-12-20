@@ -26,17 +26,19 @@ export function optics(renderer){
    col+=(texture2D(src,v+stepSize*3.1).rgb+texture2D(src,v-stepSize*3.1).rgb)*.10;
    col+=(texture2D(src,v+stepSize*5.25).rgb+texture2D(src,v-stepSize*5.25).rgb)*.039;
    gl_FragColor=vec4(col,1.);}`})
- const air=stratus(main.depthTexture)
- const lens=new T.ShaderMaterial({depthTest:false,depthWrite:false,uniforms:{contactOn:{value:true},bloomOn:{value:true},cloudsOn:{value:true},cloudTime:{value:0},sunDir:{value:new T.Vector3()},rays:{value:new T.Matrix4()},origin:{value:new T.Vector3()},hazeColor:{value:new T.Color()},atmos:{value:new T.Vector3()},adapt:{value:0},mist:{value:air.target.texture},weather:{value:0},src:{value:main.texture},lights:{value:glow.texture},depth:{value:main.depthTexture},pixel:{value:texel},speedLines:{value:0}},vertexShader:vert,
- fragmentShader:`varying vec2 v;uniform sampler2D src,depth,lights,mist;uniform float weather,adapt,speedLines;uniform bool contactOn,bloomOn,cloudsOn;uniform vec2 pixel;
- uniform mat4 rays;uniform vec3 origin,atmos,hazeColor,sunDir;uniform float cloudTime;
+ // Contact shade and view depth. The lens pass filters the pair together.
+ const shade=new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType,format:T.RGFormat,depthBuffer:false,minFilter:T.NearestFilter,magFilter:T.NearestFilter})
+ const contact=new T.ShaderMaterial({depthTest:false,depthWrite:false,uniforms:{depth:{value:main.depthTexture},pixel:{value:texel}},
+ vertexShader:vert,fragmentShader:`varying vec2 v;uniform sampler2D depth;uniform vec2 pixel;
  float zAt(vec2 uv){float z=texture2D(depth,uv).r;return .07/(1.-.99998333*z);}
  float occ(float z,float s,float range){float h=(z-s)/range;return smoothstep(.015,.14,h)*(1.-smoothstep(.32,1.,h));}
  void main(){
-   vec3 c=texture2D(src,v).rgb;
-   float z=zAt(v),angle=6.28*fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
-   if(contactOn&&z<160.){
-     float occlusion=0.;
+   float z=zAt(v),occlusion=0.;
+   if(z<160.){
+     // One rotation per cell of a 4 x 4 tile covers the circle evenly.
+     vec2 cell=mod(floor(gl_FragCoord.xy),4.);
+     float order=mod(5.*(cell.x+4.*cell.y),16.)/16.;
+     float angle=6.2831853*order;
      float rng=min(2.4,.15+z*.055);
      float reach=clamp(.65*rng/max(z,.65),.002,.058);
      for(int i=0;i<6;i++){
@@ -46,10 +48,42 @@ export function optics(renderer){
        float diff=abs((p+q)-2.*z);
        occlusion+=(occ(z,p,rng)+occ(z,q,rng))*smoothstep(.013,.18,diff/rng);
      }
-     c*=max(.52,1.-occlusion*.135);
+   }
+   gl_FragColor=vec4(max(.52,1.-occlusion*.135),z,0.,1.);
+ }`})
+ const air=stratus(main.depthTexture)
+ const lens=new T.ShaderMaterial({depthTest:false,depthWrite:false,uniforms:{contactOn:{value:true},bloomOn:{value:true},cloudsOn:{value:true},cloudTime:{value:0},sunDir:{value:new T.Vector3()},rays:{value:new T.Matrix4()},origin:{value:new T.Vector3()},hazeColor:{value:new T.Color()},atmos:{value:new T.Vector3()},adapt:{value:0},mist:{value:air.target.texture},weather:{value:0},src:{value:main.texture},lights:{value:glow.texture},depth:{value:main.depthTexture},contact:{value:shade.texture},haze:{value:new T.Vector2()},pixel:{value:texel},speedLines:{value:0}},vertexShader:vert,
+ fragmentShader:`varying vec2 v;uniform sampler2D src,depth,lights,mist,contact;uniform vec2 haze;uniform float weather,adapt,speedLines;uniform bool contactOn,bloomOn,cloudsOn;uniform vec2 pixel;
+ uniform mat4 rays;uniform vec3 origin,atmos,hazeColor,sunDir;uniform float cloudTime;
+ float zAt(vec2 uv){float z=texture2D(depth,uv).r;return .07/(1.-.99998333*z);}
+ // The cloud march jitters its start per low resolution texel. Blur that
+ // pattern, keeping only taps that ended at a comparable depth.
+ vec4 cloudAt(float z){
+   vec4 sum=vec4(0.);float total=0.;
+   for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){
+     vec2 at=v+vec2(float(x),float(y))*haze*1.25;
+     float d=min(zAt(at),820.),near=min(z,820.);
+     float w=(x==0&&y==0?1.5:1.)*max(.002,1.-abs(d-near)/(6.+.16*near));
+     sum+=texture2D(mist,at)*w;total+=w;
+   }
+   return sum/total;
+ }
+ void main(){
+   vec3 c=texture2D(src,v).rgb;
+   float z=zAt(v);
+   if(contactOn&&z<160.){
+     // Average the rotating sample pattern over its 4 px period. Reject
+     // neighbours at another depth so a silhouette cannot leak its shade.
+     float sum=0.,total=0.;
+     for(int y=0;y<4;y++)for(int x=0;x<4;x++){
+       vec2 s=texture2D(contact,v+(vec2(float(x),float(y))-1.5)*pixel).rg;
+       float w=max(.0001,1.-abs(s.g-z)/(.05+.03*z));
+       sum+=s.r*w;total+=w;
+     }
+     c*=sum/total;
    }
    if(weather>=0.&&z>16.){
-     vec4 fog=cloudsOn?texture2D(mist,v)*smoothstep(16.,65.,z):vec4(0.);
+     vec4 fog=cloudsOn?cloudAt(z)*smoothstep(16.,65.,z):vec4(0.);
      c=c*(1.-fog.a)+fog.rgb;
      float f=weather*smoothstep(42.,590.,z)*(1.-smoothstep(850.,1320.,z));
      c=mix(c,c*vec3(1.13,.91,.94)+vec3(.041,.017,.024),f*.69);
@@ -132,7 +166,7 @@ export function optics(renderer){
   const next=renderer.domElement
   if(w!==next.width||h!==next.height){
    w=next.width;h=next.height
-   main.setSize(w,h);glow.setSize(Math.ceil(w/4),Math.ceil(h/4));ping.setSize(glow.width,glow.height)
+   main.setSize(w,h);shade.setSize(w,h);glow.setSize(Math.ceil(w/4),Math.ceil(h/4));ping.setSize(glow.width,glow.height)
    texel.set(1/w,1/h)
   }
   lens.uniforms.speedLines.value=scene.userData.speedLines||0
@@ -149,8 +183,9 @@ export function optics(renderer){
     lens.uniforms.origin.value.copy(camera.position)
     lens.uniforms.hazeColor.value.copy(scene.fog.color)
     lens.uniforms.atmos.value.set(climate.storm.value,climate.rain.value,climate.mist.value)
-    if(clouds)pass(air.mat,air.target)
+    if(clouds){pass(air.mat,air.target);lens.uniforms.haze.value.set(1/air.target.width,1/air.target.height)}
   }
+  if(lens.uniforms.contactOn.value)pass(contact,shade)
   if(lens.uniforms.bloomOn.value){
   pass(bright,glow)
   copy.set(1/glow.width,0);blur.uniforms.src.value=glow.texture;pass(blur,ping)

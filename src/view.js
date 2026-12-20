@@ -90,6 +90,13 @@ export async function makeView(canvas,video) {
   const horizon=`
     uniform float storm,rain,mist,clock;
     uniform vec3 hazeColor,sunDir;
+    // The longitude of a panorama jumps by a whole turn at the back. Remove
+    // that jump from the derivatives or the GPU picks the blurriest mip there.
+    vec3 panorama(sampler2D map,vec2 uv){
+      vec2 dx=dFdx(uv),dy=dFdy(uv);
+      dx.x-=floor(dx.x+.5);dy.x-=floor(dy.x+.5);
+      return textureGrad(map,uv,dx,dy).rgb;
+    }
     vec3 canopy(vec3 c,vec3 d,float dusk){
       float y=clamp(d.y,0.,1.);
       float intensity=dot(c,vec3(.2126,.7152,.0722));
@@ -134,13 +141,13 @@ export async function makeView(canvas,video) {
       vec3 d=normalize(v);
       float h=asin(clamp(d.y,-1.,1.));
       float u=atan(d.x,-d.z)/6.2831853+.678;
-      vec3 cloud=texture2D(tex,vec2(u,.5+max(0.,h-.047)/3.141593)).rgb;
+      vec3 cloud=panorama(tex,vec2(u,.5+max(0.,h-.047)/3.141593));
       float glow=clamp(dot(d,sunDir),0.,1.);
       // Scud travels in front of the high cloud field. Vary density by
       // viewing elevation rather than dimming every point in the sky equally.
       if(storm>.01){
         float u2=u*2.-clock*.00041;
-        vec3 lower=texture2D(tex,vec2(u2,.505+max(0.,h)*.285)).rgb;
+        vec3 lower=panorama(tex,vec2(u2,.505+max(0.,h)*.285));
         float density=smoothstep(.15,.83,lower.r*.65+cloud.r*.35);
         cloud=mix(cloud,vec3(.17+density*.51),storm*.82);
       }
@@ -200,7 +207,7 @@ export async function makeView(canvas,video) {
         norm=normalize(norm+rain*vec3(chop*.24,0.,chop*.16));
       }
       vec3 d=reflect(-v,norm);
-      vec3 env=texture2D(sky,vec2(atan(d.x,-d.z)/6.2831853+.678,.5+max(.0,d.y)*.31)).rgb;
+      vec3 env=panorama(sky,vec2(atan(d.x,-d.z)/6.2831853+.678,.5+max(.0,d.y)*.31));
       env*=mix(vec3(1.),vec3(1.29,.53,.65),dusk);
       env=canopy(env,d,dusk);
       vec4 clip=transform*vec4(w,1.);
